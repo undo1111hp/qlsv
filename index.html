@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Sinh Viên</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        h1, h2 {
+            color: #333;
+            text-align: center;
+        }
+        
+        /* Form Styling */
+        .form-container {
+            background-color: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box; /* Để padding không làm vỡ layout */
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        .btn-add {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-update {
+            background-color: #007bff;
+            color: white;
+            display: none; /* Ẩn mặc định */
+        }
+        .btn-cancel {
+            background-color: #6c757d;
+            color: white;
+            display: none; /* Ẩn mặc định */
+            margin-left: 10px;
+        }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #333;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            font-size: 14px;
+            background-color: #ffc107;
+            color: black;
+            border: 1px solid #e0a800;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Hệ Thống Quản Lý Sinh Viên</h1>
+
+    <!-- Form nhập/cập nhật thông tin -->
+    <div class="form-container">
+        <h2 id="formTitle">Thêm Sinh Viên Mới</h2>
+        <div class="form-group">
+            <label for="maSV">Mã Sinh Viên:</label>
+            <input type="text" id="maSV" placeholder="Nhập mã SV (VD: SV001)">
+        </div>
+        <div class="form-group">
+            <label for="hoTen">Họ và Tên:</label>
+            <input type="text" id="hoTen" placeholder="Nhập họ tên">
+        </div>
+        <div class="form-group">
+            <label for="ngaySinh">Ngày Sinh:</label>
+            <input type="date" id="ngaySinh">
+        </div>
+        <div class="form-group">
+            <label for="lopHoc">Lớp Học:</label>
+            <input type="text" id="lopHoc" placeholder="Nhập lớp">
+        </div>
+        <div class="form-group">
+            <label for="gpa">Điểm GPA:</label>
+            <input type="number" id="gpa" step="0.1" min="0" max="10" placeholder="Nhập điểm GPA (0-10)">
+        </div>
+
+        <button class="btn-add" id="btnAdd" onclick="themSinhVien()">Thêm Sinh Viên</button>
+        <button class="btn-update" id="btnUpdate" onclick="luuCapNhat()">Lưu Cập Nhật</button>
+        <button class="btn-cancel" id="btnCancel" onclick="huyCapNhat()">Hủy</button>
+    </div>
+
+    <!-- Bảng hiển thị danh sách -->
+    <h2>Danh Sách Sinh Viên</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Mã SV</th>
+                <th>Họ và Tên</th>
+                <th>Ngày Sinh</th>
+                <th>Lớp</th>
+                <th>GPA</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody id="studentListBody">
+            <!-- Dữ liệu sẽ được render tại đây -->
+        </tbody>
+    </table>
+
+    <script>
+        // 1. ĐỊNH NGHĨA LỚP ĐỐI TƯỢNG SINH VIÊN
+        class SinhVien {
+            constructor(maSV, hoTen, ngaySinh, lopHoc, gpa) {
+                this.maSV = maSV;
+                this.hoTen = hoTen;
+                this.ngaySinh = ngaySinh;
+                this.lopHoc = lopHoc;
+                this.gpa = parseFloat(gpa);
+            }
+
+            // Phương thức cập nhật thông tin
+            capNhatThongTin(hoTenMoi, ngaySinhMoi, lopHocMoi, gpaMoi) {
+                this.hoTen = hoTenMoi;
+                this.ngaySinh = ngaySinhMoi;
+                this.lopHoc = lopHocMoi;
+                this.gpa = parseFloat(gpaMoi);
+            }
+        }
+
+        // 2. QUẢN LÝ TRẠNG THÁI
+        let danhSachSV = []; // Mảng chứa các đối tượng SinhVien
+        let maSVDangSua = null; // Biến tạm lưu mã SV đang được chỉnh sửa
+
+        // 3. CÁC HÀM XỬ LÝ GIAO DIỆN VÀ LOGIC
+
+        // Hàm lấy giá trị từ form
+        function layDuLieuTuForm() {
+            const maSV = document.getElementById('maSV').value.trim();
+            const hoTen = document.getElementById('hoTen').value.trim();
+            const ngaySinh = document.getElementById('ngaySinh').value;
+            const lopHoc = document.getElementById('lopHoc').value.trim();
+            const gpa = document.getElementById('gpa').value;
+
+            if (!maSV || !hoTen || !ngaySinh || !lopHoc || !gpa) {
+                alert("Vui lòng nhập đầy đủ thông tin!");
+                return null;
+            }
+            return { maSV, hoTen, ngaySinh, lopHoc, gpa };
+        }
+
+        // Hàm Thêm Sinh Viên
+        function themSinhVien() {
+            const data = layDuLieuTuForm();
+            if (!data) return;
+
+            // Kiểm tra trùng mã SV
+            const isDuplicate = danhSachSV.some(sv => sv.maSV === data.maSV);
+            if (isDuplicate) {
+                alert("Mã sinh viên đã tồn tại!");
+                return;
+            }
+
+            // Tạo đối tượng SinhVien mới
+            const svMoi = new SinhVien(data.maSV, data.hoTen, data.ngaySinh, data.lopHoc, data.gpa);
+            
+            // Thêm vào mảng
+            danhSachSV.push(svMoi);
+
+            // Render lại bảng và reset form
+            hienThiDanhSach();
+            resetForm();
+        }
+
+        // Hàm Hiển thị danh sách ra bảng HTML
+        function hienThiDanhSach() {
+            const tbody = document.getElementById('studentListBody');
+            tbody.innerHTML = ''; // Xóa nội dung cũ
+
+            danhSachSV.forEach(sv => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${sv.maSV}</td>
+                    <td>${sv.hoTen}</td>
+                    <td>${formatDate(sv.ngaySinh)}</td>
+                    <td>${sv.lopHoc}</td>
+                    <td>${sv.gpa}</td>
+                    <td>
+                        <button class="action-btn" onclick="chuanBiSua('${sv.maSV}')">Sửa</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Hàm chuẩn bị giao diện để sửa (Đưa dữ liệu lên form)
+        function chuanBiSua(maSV) {
+            const sv = danhSachSV.find(s => s.maSV === maSV);
+            if (!sv) return;
+
+            // Đổ dữ liệu vào input
+            document.getElementById('maSV').value = sv.maSV;
+            document.getElementById('hoTen').value = sv.hoTen;
+            document.getElementById('ngaySinh').value = sv.ngaySinh;
+            document.getElementById('lopHoc').value = sv.lopHoc;
+            document.getElementById('gpa').value = sv.gpa;
+
+            // Khóa ô mã SV (không cho sửa mã)
+            document.getElementById('maSV').disabled = true;
+
+            // Chuyển đổi trạng thái nút bấm
+            document.getElementById('btnAdd').style.display = 'none';
+            document.getElementById('btnUpdate').style.display = 'inline-block';
+            document.getElementById('btnCancel').style.display = 'inline-block';
+            document.getElementById('formTitle').innerText = 'Cập Nhật Thông Tin Sinh Viên';
+
+            maSVDangSua = maSV;
+        }
+
+        // Hàm Lưu Cập Nhật (Sử dụng phương thức của đối tượng)
+        function luuCapNhat() {
+            const data = layDuLieuTuForm();
+            if (!data) return;
+
+            // Tìm đối tượng trong mảng
+            const sv = danhSachSV.find(s => s.maSV === maSVDangSua);
+            
+            if (sv) {
+                // GỌI PHƯƠNG THỨC CỦA ĐỐI TƯỢNG ĐỂ CẬP NHẬT
+                sv.capNhatThongTin(data.hoTen, data.ngaySinh, data.lopHoc, data.gpa);
+                
+                alert("Cập nhật thành công!");
+                hienThiDanhSach();
+                huyCapNhat(); // Quay về trạng thái thêm mới
+            }
+        }
+
+        // Hàm hủy chế độ sửa
+        function huyCapNhat() {
+            resetForm();
+            document.getElementById('maSV').disabled = false;
+            document.getElementById('btnAdd').style.display = 'inline-block';
+            document.getElementById('btnUpdate').style.display = 'none';
+            document.getElementById('btnCancel').style.display = 'none';
+            document.getElementById('formTitle').innerText = 'Thêm Sinh Viên Mới';
+            maSVDangSua = null;
+        }
+
+        // Hàm reset form về rỗng
+        function resetForm() {
+            document.getElementById('maSV').value = '';
+            document.getElementById('hoTen').value = '';
+            document.getElementById('ngaySinh').value = '';
+            document.getElementById('lopHoc').value = '';
+            document.getElementById('gpa').value = '';
+        }
+
+        // Hàm phụ trợ: Format ngày tháng cho đẹp (dd/mm/yyyy)
+        function formatDate(dateString) {
+            if (!dateString) return "";
+            const [year, month, day] = dateString.split('-');
+            return `${day}/${month}/${year}`;
+        }
+    </script>
+
+</body>
+</html>
